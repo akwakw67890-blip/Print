@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ဘလူးတုသ် Print</title>
+<style>
+:root{color-scheme:light dark;--bg:#e8ecf3;--fg:#17202e;--card:#fff;--line:#b8c1d1}
+@media(prefers-color-scheme:dark){:root{--bg:#141a24;--fg:#e8ecf3;--card:#1e2634;--line:#3b465a}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:480px;padding:14px;background:var(--bg);color:var(--fg);font:16px/1.9 "Pyidaungsu","Noto Sans Myanmar",sans-serif}
+input,select,button{width:100%;min-width:0;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+label{display:block;margin-top:8px}
+button{margin-top:10px;background:#1d4ed8;color:#fff;border:0;font-weight:700}
+button:disabled{opacity:.45}
+.row{display:grid;grid-template-columns:2fr 1fr 1.3fr 44px;gap:6px;margin-top:6px}
+.row button{margin:0;background:#b42318}
+canvas{display:block;width:100%;max-width:384px;margin:12px auto;background:#fff}
+</style>
+</head>
+<body>
+<button id="con">🔗 Printer ချိတ်မယ်</button>
+<div id="st">မချိတ်ရသေးပါ</div>
+
+<label>စက္ကူ <select id="w"><option value="384">58mm</option><option value="576">80mm</option></select></label>
+<label>ဆိုင်အမည် <input id="shop" value="ကျွန်တော့်ဆိုင်"></label>
+<label>ပစ္စည်းများ</label>
+<div id="list"></div>
+<button id="add">+ ပစ္စည်းထည့်</button>
+<label>ပေးငွေ <input id="paid" inputmode="numeric"></label>
+<label>အောက်ဆုံးစာ <input id="foot" value="ကျေးဇူးတင်ပါသည်"></label>
+
+<canvas id="cv"></canvas>
+<button id="pr" disabled>🖨️ Print ထုတ်မယ်</button>
+<button id="copy">📋 ဘောက်ချာစာသား ကူးမယ်</button>
+<button id="new">ဘောက်ချာအသစ်</button>
+
+<script>
+const $=id=>document.getElementById(id);
+const IDS=['000018f0-0000-1000-8000-00805f9b34fb','0000ff00-0000-1000-8000-00805f9b34fb','0000ffe0-0000-1000-8000-00805f9b34fb','49535343-fe7d-4ae5-8fa9-9fafd205e455','e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
+let dev=null,ch=null,text='';
+const say=t=>$('st').textContent=t;
+const num=s=>Number(String(s).replace(/[၀-၉]/g,d=>'၀၁၂၃၄၅၆၇၈၉'.indexOf(d)).replace(/[^\d.]/g,''))||0;
+const fmt=n=>n.toLocaleString('en-US');
+
+function addRow(v=['','1','']){
+  const r=document.createElement('div');r.className='row';
+  ['အမည်','ခု','ဈေး'].forEach((p,i)=>{
+    const e=document.createElement('input');
+    e.placeholder=p;e.value=v[i];if(i)e.inputMode='numeric';
+    r.append(e);
+  });
+  const x=document.createElement('button');x.textContent='✕';
+  x.onclick=()=>{r.remove();update();};
+  r.append(x);$('list').append(r);
+}
+const items=()=>[...$('list').children].map(r=>[...r.querySelectorAll('input')].map(e=>e.value));
+
+function update(){
+  const W=+$('w').value,cv=$('cv'),c=cv.getContext('2d'),rows=[];
+  const font=(s,b)=>`${b?'bold ':''}${s}px "Pyidaungsu","Noto Sans Myanmar",sans-serif`;
+  const seg=s=>window.Intl&&Intl.Segmenter?[...new Intl.Segmenter('my').segment(s)].map(x=>x.segment):[...s];
+  const add=(t,size=24,align='left',bold=false)=>{
+    c.font=font(size,bold);let line='';
+    for(const g of seg(t)){
+      if(line&&c.measureText(line+g).width>W){rows.push({t:line,size,align,bold});line='';}
+      line+=g;
+    }
+    rows.push({t:line,size,align,bold});
+  };
+  const rule=()=>rows.push({t:'----------------',size:14,rule:true});
+  add($('shop').value,32,'center',true);
+  add(new Date().toLocaleString('en-GB'),20,'center');
+  rule();
+  let total=0;
+  for(const [n,q,p] of items()){
+    if(!n&&!num(p))continue;
+    const sum=num(q)*num(p);total+=sum;
+    add(n);add(`${num(q)} x ${fmt(num(p))} = ${fmt(sum)}`,24,'right');
+  }
+  rule();
+  add(`စုစုပေါင်း ${fmt(total)} ကျပ်`,28,'right',true);
+  const paid=num($('paid').value);
+  if(paid){
+    add(`ပေးငွေ ${fmt(paid)}`,24,'right');
+    add(paid>=total?`ပြန်အမ်း ${fmt(paid-total)}`:`ကျန်ငွေ ${fmt(total-paid)}`,24,'right');
+  }
+  add($('foot').value,22,'center');
+
+  text=rows.map(r=>r.t).join('\n');
+  cv.width=W;cv.height=rows.reduce((h,r)=>h+Math.round(r.size*1.9),20);
+  c.fillStyle='#fff';c.fillRect(0,0,W,cv.height);
+  c.fillStyle='#000';c.textBaseline='middle';
+  let y=10;
+  for(const r of rows){
+    const h=Math.round(r.size*1.9);
+    if(r.rule)c.fillRect(0,y+h/2,W,2);
+    else{
+      c.font=font(r.size,r.bold);c.textAlign=r.align;
+      c.fillText(r.t,r.align=='center'?W/2:r.align=='right'?W:0,y+h/2);
+    }
+    y+=h;
+  }
+  try{localStorage.setItem('v',JSON.stringify({w:$('w').value,shop:$('shop').value,foot:$('foot').value,paid:$('paid').value,items:items()}));}catch(e){}
+}
+
+async function link(){
+  const server=await dev.gatt.connect();
+  ch=null;
+  for(const s of await server.getPrimaryServices()){
+    ch=(await s.getCharacteristics()).find(x=>x.properties.write||x.properties.writeWithoutResponse);
+    if(ch)break;
+  }
+  if(!ch)throw Error('ဒီ printer ကို မထောက်ပံ့ပါ');
+  $('pr').disabled=false;say('✅ ချိတ်ပြီး - '+(dev.name||'Printer'));
+}
+$('con').onclick=async()=>{
+  if(!navigator.bluetooth)return say('Android Chrome နဲ့ https link ကနေ ဖွင့်ပါ');
+  try{
+    dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:IDS});
+    say('ချိတ်နေသည်…');await link();
+  }catch(e){say('ချိတ်မရပါ: '+e.message);}
+};
+
+async function send(d){
+  for(let i=0;i<d.length;i+=100){
+    const part=d.slice(i,i+100);
+    if(ch.properties.write)await ch.writeValue(part);
+    else await ch.writeValueWithoutResponse(part);
+    await new Promise(r=>setTimeout(r,20));
+  }
+}
+$('pr').onclick=async()=>{
+  $('pr').disabled=true;
+  try{
+    if(!dev.gatt.connected)await link();
+    $('pr').disabled=true;
+    update();say('Print ထုတ်နေသည်…');
+    const {width:W,height:H}=$('cv'),b=W/8;
+    const px=$('cv').getContext('2d').getImageData(0,0,W,H).data;
+    await send(new Uint8Array([27,64]));
+    for(let top=0;top<H;top+=100){
+      const n=Math.min(100,H-top),buf=new Uint8Array(8+b*n);
+      buf.set([29,118,48,0,b&255,b>>8,n&255,n>>8]);
+      for(let y=0;y<n;y++)for(let x=0;x<W;x++)
+        if(px[((top+y)*W+x)*4]<160)buf[8+y*b+(x>>3)]|=128>>(x&7);
+      await send(buf);
+    }
+    await send(new Uint8Array([10,10,10]));
+    say('✅ ပြီးပါပြီ');
+  }catch(e){say('Print မရပါ: '+e.message);}
+  $('pr').disabled=false;
+};
+
+$('add').onclick=()=>{addRow();update();};
+$('new').onclick=()=>{$('list').innerHTML='';$('paid').value='';addRow();update();};
+$('copy').onclick=async()=>{
+  try{update();await navigator.clipboard.writeText(text);say('📋 ကူးပြီးပါပြီ');}
+  catch(e){say('ကူးမရပါ');}
+};
+document.addEventListener('input',update);
+
+let old={};
+try{old=JSON.parse(localStorage.getItem('v'))||{};}catch(e){}
+['w','shop','foot','paid'].forEach(k=>{if(old[k]!=null)$(k).value=old[k];});
+(old.items&&old.items.length?old.items:[undefined]).forEach(v=>addRow(v));
+update();
+document.fonts&&document.fonts.ready.then(update);
+</script>
+</body>
+</html>
+<script>
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
