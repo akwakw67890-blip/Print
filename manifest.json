@@ -1,0 +1,9 @@
+{
+  "name": "ဘလူးတုသ် Print",
+  "short_name": "Print",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#1d4ed8",
+  "theme_color": "#1d4ed8",
+  "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"}]
+}
